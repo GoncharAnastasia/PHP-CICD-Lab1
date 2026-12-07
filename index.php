@@ -6,6 +6,7 @@ use Faker\Factory;
 require_once __DIR__.'/vendor/autoload.php';
 require_once __DIR__.'/app/Services/EntityService.php';
 require_once __DIR__.'/app/Services/DataProcessor.php';
+require_once __DIR__.'/lab4.php';
 
 $faker = Factory::create();
 $prices = [];
@@ -49,7 +50,7 @@ $evenWords = countEvenLengthWords($words);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NovaShop | PHP Laboratory 3</title>
+    <title>NovaShop | PHP Laboratory 3–4</title>
     <style>
         * { box-sizing: border-box; }
 
@@ -153,8 +154,8 @@ $evenWords = countEvenLengthWords($words);
 
 <header>
     <h1>NovaShop</h1>
-    <p>Лабораторна робота №3</p>
-    <p>Основи PHP: структури даних та функції</p>
+    <p>Лабораторні роботи №3–4</p>
+    <p>Основи PHP, ООП та патерни проєктування</p>
 </header>
 
 <main>
@@ -227,10 +228,11 @@ $evenWords = countEvenLengthWords($words);
             </div>
         </div>
     </section>
+<?php require __DIR__.'/lab4-view.php'; ?>
 </main>
 
 <footer>
-    NovaShop · PHP Laboratory №3 · Гончар Анастасія · 2026
+    NovaShop · PHP Laboratory №3–4 · Гончар Анастасія · 2026
 </footer>
 
 </body>
