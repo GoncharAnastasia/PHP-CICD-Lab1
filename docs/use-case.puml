@@ -1,0 +1,105 @@
+@startuml
+title NovaShop — Use Case Diagram
+
+left to right direction
+scale 1000 width
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 12
+skinparam stereotypeFontColor #334155
+skinparam packageStyle rectangle
+skinparam linetype polyline
+
+skinparam actor {
+    BackgroundColor #DBEAFE
+    BorderColor #2563EB
+    FontColor #1E3A8A
+}
+
+skinparam usecase {
+    BackgroundColor #EFF6FF
+    BorderColor #2563EB
+    FontColor #1E293B
+}
+
+skinparam rectangle {
+    BorderColor #64748B
+    FontColor #1E293B
+}
+
+actor "Гість" as Guest
+actor "Покупець" as Customer
+actor "Адміністратор" as Admin
+
+rectangle "NovaShop — інтернет-магазин електроніки" {
+
+    package "Каталог та обліковий запис" {
+        usecase "Переглянути каталог" as UC1
+        usecase "Знайти товар" as UC2
+        usecase "Зареєструватися" as UC3
+        usecase "Авторизуватися" as UC4
+        usecase "Фільтрувати товари" as UC5
+        usecase "Знайти за назвою" as UC19
+        usecase "Знайти за категорією" as UC20
+    }
+
+    package "Покупки та замовлення" {
+        usecase "Додати товар до кошика" as UC6
+        usecase "Оформити замовлення" as UC7
+        usecase "Переглянути історію замовлень" as UC8
+        usecase "Перевірити наявність товарів" as UC9
+        usecase "Вибрати спосіб оплати" as UC10
+        usecase "Вибрати спосіб доставки" as UC11
+        usecase "Змінити кількість товарів" as UC12
+        usecase "Переглянути кошик" as UC13
+    }
+
+    package "Адміністрування" {
+        usecase "Управляти товарами" as UC14
+        usecase "Управляти категоріями" as UC15
+        usecase "Обробляти замовлення" as UC16
+        usecase "Формувати звіти про продажі" as UC17
+        usecase "Перевірити права доступу" as UC18
+    }
+}
+
+Guest -- UC1
+Guest -- UC2
+Guest -- UC3
+Guest -- UC4
+
+Customer -- UC1
+Customer -- UC2
+Customer -- UC4
+Customer -- UC6
+Customer -- UC7
+Customer -- UC8
+Customer -- UC13
+
+UC19 --|> UC2
+UC20 --|> UC2
+
+UC5 ..> UC1 : «extend»
+UC6 ..> UC9 : «include»
+UC7 ..> UC9 : «include»
+UC7 ..> UC10 : «include»
+UC7 ..> UC11 : «include»
+UC12 ..> UC13 : «extend»
+
+UC14 -- Admin
+UC15 -- Admin
+UC16 -- Admin
+UC17 -- Admin
+UC4 -- Admin
+
+UC14 ..> UC18 : «include»
+UC15 ..> UC18 : «include»
+UC16 ..> UC18 : «include»
+UC17 ..> UC18 : «include»
+
+@enduml

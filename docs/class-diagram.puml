@@ -1,0 +1,211 @@
+@startuml
+title NovaShop — Class Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
+hide empty members
+
+skinparam class {
+    BackgroundColor #EFF6FF
+    BorderColor #2563EB
+    ArrowColor #475569
+    FontColor #1E293B
+    HeaderBackgroundColor #DBEAFE
+}
+
+package "Domain Models" {
+
+    class User <<Model>> {
+        - id: int
+        - name: string
+        - email: string
+        - password: string
+        - role: string
+        + register(data: array): User
+        + authenticate(email: string, password: string): bool
+        + updateProfile(data: array): bool
+        + orders(): HasMany
+        + cart(): HasOne
+    }
+
+    class Category <<Model>> {
+        - id: int
+        - name: string
+        - slug: string
+        - description: string
+        - isActive: bool
+        + createCategory(data: array): Category
+        + updateCategory(data: array): bool
+        + removeCategory(): bool
+        + products(): HasMany
+        + activate(): void
+    }
+
+    class Product <<Model>> {
+        - id: int
+        - categoryId: int
+        - name: string
+        - description: string
+        - price: decimal
+        - stock: int
+        + updatePrice(price: decimal): void
+        + checkStock(quantity: int): bool
+        + reserveStock(quantity: int): bool
+        + category(): BelongsTo
+        + updateDetails(data: array): bool
+    }
+
+    class Cart <<Model>> {
+        - id: int
+        - userId: int
+        - totalAmount: decimal
+        - createdAt: datetime
+        - updatedAt: datetime
+        + addItem(productId: int, quantity: int): bool
+        + removeItem(itemId: int): bool
+        + calculateTotal(): decimal
+        + clear(): void
+        + items(): HasMany
+    }
+
+    class CartItem <<Model>> {
+        - id: int
+        - cartId: int
+        - productId: int
+        - quantity: int
+        - unitPrice: decimal
+        + updateQuantity(quantity: int): bool
+        + calculateSubtotal(): decimal
+        + validateStock(): bool
+        + product(): BelongsTo
+        + cart(): BelongsTo
+    }
+
+    class Order <<Model>> {
+        - id: int
+        - userId: int
+        - status: string
+        - totalAmount: decimal
+        - contactPhone: string
+        - createdAt: datetime
+        + createFromCart(cart: Cart, data: array): Order
+        + calculateTotal(): decimal
+        + updateStatus(status: string): bool
+        + cancel(): bool
+        + items(): HasMany
+    }
+
+    class OrderItem <<Model>> {
+        - id: int
+        - orderId: int
+        - productId: int
+        - quantity: int
+        - unitPrice: decimal
+        + calculateSubtotal(): decimal
+        + getQuantity(): int
+        + getUnitPrice(): decimal
+        + order(): BelongsTo
+        + product(): BelongsTo
+    }
+
+    class Payment <<Model>> {
+        - id: int
+        - orderId: int
+        - method: string
+        - amount: decimal
+        - status: string
+        + initiate(): bool
+        + confirm(reference: string): bool
+        + refund(): bool
+        + getStatus(): string
+        + order(): BelongsTo
+    }
+
+    class Delivery <<Model>> {
+        - id: int
+        - orderId: int
+        - method: string
+        - address: string
+        - trackingNumber: string
+        - status: string
+        + createShipment(data: array): bool
+        + updateStatus(status: string): bool
+        + setTrackingNumber(number: string): void
+        + getTrackingNumber(): string
+        + order(): BelongsTo
+    }
+}
+
+package "MVC Controllers" {
+
+    abstract class BaseController <<Controller>> {
+        # request: Request
+        # currentUser: User
+        # viewPath: string
+        # responseStatus: int
+        # validationErrors: array
+        + validateInput(data: array, rules: array): array
+        + authorizeAction(action: string): bool
+        + render(view: string, data: array): View
+        + respond(data: array, status: int): JsonResponse
+        + redirectTo(route: string): RedirectResponse
+    }
+
+    class ProductController <<Controller>> {
+        - productModel: Product
+        - categoryModel: Category
+        - perPage: int
+        - sortBy: string
+        - filters: array
+        + index(): View
+        + show(id: int): View
+        + store(request: Request): RedirectResponse
+        + update(request: Request, id: int): RedirectResponse
+        + destroy(id: int): RedirectResponse
+    }
+
+    class OrderController <<Controller>> {
+        - orderModel: Order
+        - cartModel: Cart
+        - paymentModel: Payment
+        - deliveryModel: Delivery
+        - perPage: int
+        + index(): View
+        + show(id: int): View
+        + checkout(): View
+        + store(request: Request): RedirectResponse
+        + updateStatus(request: Request, id: int): RedirectResponse
+    }
+}
+
+Category "1" o-- "0..*" Product : contains
+User "1" -- "0..1" Cart : owns
+User "1" -- "0..*" Order : places
+
+Cart "1" *-- "0..*" CartItem : contains
+CartItem "0..*" --> "1" Product : references
+
+Order "1" *-- "1..*" OrderItem : contains
+OrderItem "0..*" --> "1" Product : references
+
+Order "1" *-- "1" Payment : payment
+Order "1" *-- "1" Delivery : delivery
+
+ProductController --|> BaseController
+OrderController --|> BaseController
+
+ProductController ..> Product : manages
+ProductController ..> Category : manages
+
+OrderController ..> Order : manages
+OrderController ..> Cart : checkout
+OrderController ..> Payment : processes
+OrderController ..> Delivery : manages
+
+@enduml
