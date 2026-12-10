@@ -1,0 +1,131 @@
+@startuml
+title NovaShop - Database ER Diagram
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam entityBackgroundColor #F0F7FF
+skinparam entityBorderColor #2563EB
+
+entity "users" as users {
+    * id : INTEGER <<PK>>
+    --
+    name : VARCHAR
+    email : VARCHAR <<UNIQUE>>
+    password : VARCHAR
+    role : VARCHAR
+    email_verified_at : DATETIME
+    remember_token : VARCHAR
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+entity "categories" as categories {
+    * id : INTEGER <<PK>>
+    --
+    name : VARCHAR <<UNIQUE>>
+    slug : VARCHAR <<UNIQUE>>
+    description : TEXT
+    is_active : BOOLEAN
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+entity "products" as products {
+    * id : INTEGER <<PK>>
+    --
+    * category_id : INTEGER <<FK>>
+    name : VARCHAR
+    sku : VARCHAR <<UNIQUE>>
+    description : TEXT
+    price : DECIMAL(10,2)
+    stock : INTEGER
+    is_active : BOOLEAN
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+entity "carts" as carts {
+    * id : INTEGER <<PK>>
+    --
+    * user_id : INTEGER <<FK, UNIQUE>>
+    total_amount : DECIMAL(12,2)
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+entity "cart_items" as cart_items {
+    * id : INTEGER <<PK>>
+    --
+    * cart_id : INTEGER <<FK>>
+    * product_id : INTEGER <<FK>>
+    quantity : INTEGER
+    unit_price : DECIMAL(10,2)
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+entity "orders" as orders {
+    * id : INTEGER <<PK>>
+    --
+    * user_id : INTEGER <<FK>>
+    status : VARCHAR
+    total_amount : DECIMAL(12,2)
+    contact_phone : VARCHAR
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+entity "order_items" as order_items {
+    * id : INTEGER <<PK>>
+    --
+    * order_id : INTEGER <<FK>>
+    * product_id : INTEGER <<FK>>
+    quantity : INTEGER
+    unit_price : DECIMAL(10,2)
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+entity "payments" as payments {
+    * id : INTEGER <<PK>>
+    --
+    * order_id : INTEGER <<FK, UNIQUE>>
+    method : VARCHAR
+    amount : DECIMAL(12,2)
+    status : VARCHAR
+    reference : VARCHAR <<UNIQUE>>
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+entity "deliveries" as deliveries {
+    * id : INTEGER <<PK>>
+    --
+    * order_id : INTEGER <<FK, UNIQUE>>
+    method : VARCHAR
+    address : TEXT
+    tracking_number : VARCHAR <<UNIQUE>>
+    status : VARCHAR
+    created_at : DATETIME
+    updated_at : DATETIME
+}
+
+users ||--o| carts : has
+users ||--o{ orders : places
+categories ||--o{ products : contains
+carts ||--o{ cart_items : contains
+products ||--o{ cart_items : included
+orders ||--o{ order_items : contains
+products ||--o{ order_items : included
+orders ||--o| payments : has
+orders ||--o| deliveries : has
+
+note bottom of cart_items
+    UNIQUE(cart_id, product_id)
+end note
+
+note bottom of order_items
+    UNIQUE(order_id, product_id)
+end note
+
+@enduml

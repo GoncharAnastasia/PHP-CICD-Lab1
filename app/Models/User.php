@@ -1,22 +1,44 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Models;
 
-class User extends AbstractEntity
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
 {
-    public function __construct(
-        string $id,
-        string $createdAt,
-        private string $name,
-        private string $email
-    ) {
-        parent::__construct($id, $createdAt);
+    use HasFactory, Notifiable;
+
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'role',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
     }
 
-    public function getDetails(): string
+    public function cart(): HasOne
     {
-        return "Користувач: {$this->name}, Email: {$this->email}";
+        return $this->hasOne(Cart::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
     }
 }

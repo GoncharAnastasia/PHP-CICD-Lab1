@@ -2,41 +2,44 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ProductAccessTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_products_list_is_available(): void
     {
-        $response = $this->getJson('/products');
+        Product::factory()->count(3)->create();
 
-        $response->assertOk()
+        $this->getJson('/products')
+            ->assertOk()
             ->assertJsonPath('status', 'success')
             ->assertJsonCount(3, 'data');
     }
 
     public function test_product_can_be_found_by_id(): void
     {
-        $response = $this->getJson('/products/1');
+        $product = Product::factory()->create();
 
-        $response->assertOk()
-            ->assertJsonPath('data.id', 1);
+        $this->getJson('/products/'.$product->id)
+            ->assertOk()
+            ->assertJsonPath('data.id', $product->id)
+            ->assertJsonPath('data.category.id', $product->category_id);
     }
 
     public function test_missing_product_returns_404(): void
     {
-        $this->getJson('/products/999')
-            ->assertNotFound();
+        $this->getJson('/products/999')->assertNotFound();
     }
 
     public function test_post_without_header_is_forbidden(): void
     {
-        $this->postJson('/products', [
-            'name' => 'Samsung Galaxy S26',
-            'category' => 'Smartphones',
-            'price' => 35999,
-            'quantity' => 7,
-        ])->assertForbidden()
+        $this->postJson('/products', [])
+            ->assertForbidden()
             ->assertJsonPath('status', 'access_denied');
     }
 
@@ -49,19 +52,23 @@ class ProductAccessTest extends TestCase
 
     public function test_product_can_be_created_with_valid_header(): void
     {
-        $response = $this->withHeader(
-            'X-App-Client', 'NovaShop-Admin'
-        )->postJson('/products', [
-            'name' => 'Samsung Galaxy S26',
-            'category' => 'Smartphones',
-            'price' => 35999,
-            'quantity' => 7,
-        ]);
+        $category = Category::factory()->create();
 
-        $response->assertCreated()
+        $this->withHeader('X-App-Client', 'NovaShop-Admin')
+            ->postJson('/products', [
+                'name' => 'Samsung Galaxy S26',
+                'category_id' => $category->id,
+                'sku' => 'SAMSUNG-TEST',
+                'price' => 35999,
+                'stock' => 7,
+            ])->assertCreated()
             ->assertHeader('X-Security-Policy', 'Enforced')
-            ->assertJsonPath('status', 'created')
-            ->assertJsonPath('data.id', 4);
+            ->assertJsonPath('status', 'created');
+
+        $this->assertDatabaseHas('products', [
+            'sku' => 'SAMSUNG-TEST',
+            'stock' => 7,
+        ]);
     }
 
     public function test_invalid_product_data_is_rejected(): void
@@ -69,12 +76,15 @@ class ProductAccessTest extends TestCase
         $this->withHeader('X-App-Client', 'NovaShop-Admin')
             ->postJson('/products', [
                 'name' => '',
-                'category' => 'Smartphones',
                 'price' => -100,
-                'quantity' => -5,
+                'stock' => -5,
             ])->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'name', 'price', 'quantity',
+                'name',
+                'category_id',
+                'sku',
+                'price',
+                'stock',
             ]);
     }
 }
