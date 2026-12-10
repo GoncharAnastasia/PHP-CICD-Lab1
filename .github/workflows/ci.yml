@@ -2,7 +2,7 @@ name: PHP CI
 
 on:
   push:
-    branches: [main, feature-cicd-pipeline]
+    branches: [main, feature-cicd-pipeline, feature/laravel-routing-controllers]
   pull_request:
     branches: [main]
 
@@ -21,12 +21,18 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
+          extensions: mbstring, pdo_sqlite
           tools: composer:v2
           coverage: none
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Prepare Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
 
       - name: Demonstrate GitHub Secrets
         env:
@@ -39,8 +45,8 @@ jobs:
             exit 1
           fi
 
-      - name: Run PHPUnit tests
-        run: vendor/bin/phpunit --bootstrap vendor/autoload.php tests
-
       - name: Check code style with Laravel Pint
         run: vendor/bin/pint --test
+
+      - name: Run Laravel tests
+        run: php artisan test
