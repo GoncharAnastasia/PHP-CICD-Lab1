@@ -7,7 +7,6 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderManagementController;
 use App\Http\Controllers\ProductController;
 use App\Http\Middleware\AdminAccess;
-use App\Http\Middleware\CheckProductAccess;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
@@ -39,20 +38,47 @@ Route::get('/products/{id}', [ProductController::class, 'show'])
     ->whereNumber('id')
     ->name('products.show');
 
-Route::post('/products', [ProductController::class, 'store'])
-    ->middleware(CheckProductAccess::class)
-    ->name('products.store');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])
+        ->name('login');
 
-Route::get('/login', [AuthController::class, 'showLogin'])
-    ->name('login');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:5,1')
+        ->name('login.submit');
 
-Route::post('/login', [AuthController::class, 'login'])
-    ->middleware('throttle:5,1')
-    ->name('login.submit');
+    Route::get('/register', [AuthController::class, 'showRegister'])
+        ->name('register');
 
-Route::post('/logout', [AuthController::class, 'logout'])
-    ->middleware('auth')
-    ->name('logout');
+    Route::post('/register', [AuthController::class, 'register'])
+        ->middleware('throttle:5,1')
+        ->name('register.submit');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])
+        ->name('logout');
+
+    Route::get('/products/create', [ProductController::class, 'create'])
+        ->name('products.create');
+
+    Route::post('/products', [ProductController::class, 'store'])
+        ->name('products.store');
+
+    Route::post('/catalog/products', [ProductController::class, 'store'])
+        ->name('products.form.store');
+
+    Route::get('/products/{id}/edit', [ProductController::class, 'edit'])
+        ->whereNumber('id')
+        ->name('products.edit');
+
+    Route::put('/products/{id}', [ProductController::class, 'update'])
+        ->whereNumber('id')
+        ->name('products.update');
+
+    Route::delete('/products/{id}', [ProductController::class, 'destroy'])
+        ->whereNumber('id')
+        ->name('products.destroy');
+});
 
 Route::prefix('orders')
     ->name('orders.')
@@ -70,25 +96,7 @@ Route::prefix('orders')
             ->name('products.sync');
     });
 
-Route::middleware(AdminAccess::class)->group(function () {
-    Route::get('/products/create', [ProductController::class, 'create'])
-        ->name('products.create');
-
-    Route::post('/catalog/products', [ProductController::class, 'store'])
-        ->name('products.form.store');
-
-    Route::get('/products/{id}/edit', [ProductController::class, 'edit'])
-        ->whereNumber('id')
-        ->name('products.edit');
-
-    Route::put('/products/{id}', [ProductController::class, 'update'])
-        ->whereNumber('id')
-        ->name('products.update');
-
-    Route::delete('/products/{id}', [ProductController::class, 'destroy'])
-        ->whereNumber('id')
-        ->name('products.destroy');
-
+Route::middleware(['auth', AdminAccess::class])->group(function () {
     Route::get('/categories/create', [CatalogController::class, 'create'])
         ->name('categories.create');
 
@@ -106,12 +114,7 @@ Route::middleware(AdminAccess::class)->group(function () {
     Route::delete('/categories/{id}', [CatalogController::class, 'destroy'])
         ->whereNumber('id')
         ->name('categories.destroy');
-});
-Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])
-    ->middleware('auth')
-    ->whereNumber('id')
-    ->name('orders.edit');
-Route::middleware(AdminAccess::class)->group(function () {
+
     Route::get('/orders/create', [OrderManagementController::class, 'create'])
         ->name('orders.create');
 
@@ -122,6 +125,12 @@ Route::middleware(AdminAccess::class)->group(function () {
         ->whereNumber('id')
         ->name('orders.destroy');
 });
+
+Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])
+    ->middleware('auth')
+    ->whereNumber('id')
+    ->name('orders.edit');
+
 Route::middleware(['auth', AdminAccess::class])
     ->prefix('management')
     ->where(['entity' => 'users|carts|payments|deliveries'])
