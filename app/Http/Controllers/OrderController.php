@@ -4,24 +4,19 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Order\SyncOrderProductsRequest;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\OrderService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 
 class OrderController extends Controller
 {
+    public function __construct(private OrderService $service) {}
+
     public function index(Request $request)
     {
-        $query = Order::with([
-            'user',
-            'products',
-            'payment',
-            'delivery',
-        ])->when(auth()->user()->role !== 'admin',
-            fn ($query) => $query->where('user_id', auth()->id())
-        );
+        $query = $this->service->query($request->user());
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -78,12 +73,7 @@ class OrderController extends Controller
             403
         );
 
-        abort_if(
-            $order->status !== 'pending' ||
-            $order->payment?->status === 'paid',
-            409,
-            'Замовлення не можна редагувати'
-        );
+        $this->service->ensureEditable($order);
 
         $products = Product::with('category')
             ->orderBy('name')->get();
@@ -91,96 +81,13 @@ class OrderController extends Controller
         return view('orders.edit', compact('order', 'products'));
     }
 
-    public function syncProducts(Request $request, string $id)
+    public function syncProducts(SyncOrderProductsRequest $request, string $id)
     {
         $order = Order::findOrFail($id);
-
-        abort_unless(
-            auth()->user()->role === 'admin' ||
-            (int) $order->user_id === (int) auth()->id(),
-            403
+        $order = $this->service->syncProducts(
+            $order,
+            $request->validated()['products']
         );
-
-        abort_if(
-            $order->status !== 'pending' ||
-            $order->payment?->status === 'paid',
-            409,
-            'Замовлення не можна редагувати'
-        );
-
-        if (! $request->expectsJson()) {
-            $selected = $request->input('selected_products', []);
-            $quantities = $request->input('quantities', []);
-
-            if (! is_array($selected) || ! is_array($quantities)) {
-                return redirect()->route('orders.edit', $id)
-                    ->withErrors(['products' => 'Некоректний список товарів.'])
-                    ->withInput();
-            }
-
-            $products = [];
-
-            foreach ($selected as $productId) {
-                if (! is_scalar($productId)) {
-                    continue;
-                }
-
-                $products[] = [
-                    'id' => $productId,
-                    'quantity' => $quantities[$productId] ?? null,
-                ];
-            }
-
-            $request->merge(['products' => $products]);
-        }
-
-        $validator = Validator::make($request->all(), [
-            'products' => ['required', 'array', 'min:1'],
-            'products.*.id' => ['required', 'integer', 'distinct', 'exists:products,id'],
-            'products.*.quantity' => ['required', 'integer', 'min:1'],
-        ], [
-            'products.required' => 'Оберіть хоча б один товар.',
-            'products.min' => 'Оберіть хоча б один товар.',
-            'products.*.id.exists' => 'Обраний товар не існує.',
-            'products.*.quantity.required' => 'Вкажіть кількість товару.',
-            'products.*.quantity.integer' => 'Кількість повинна бути цілим числом.',
-            'products.*.quantity.min' => 'Кількість повинна бути не меншою за 1.',
-        ]);
-
-        if ($validator->fails()) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'message' => 'Validation failed',
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            return redirect()->route('orders.edit', $id)
-                ->withErrors($validator)
-                ->withInput();
-        }
-
-        $items = [];
-        $total = 0;
-
-        foreach ($validator->validated()['products'] as $item) {
-            $product = Product::findOrFail($item['id']);
-
-            $items[$product->id] = [
-                'quantity' => $item['quantity'],
-                'unit_price' => $product->price,
-            ];
-
-            $total += $product->price * $item['quantity'];
-        }
-
-        DB::transaction(function () use ($order, $items, $total) {
-            $order->products()->sync($items);
-
-            $order->update(['total_amount' => $total]);
-
-            $order->payment()->update(['amount' => $total]);
-        });
 
         if ($request->expectsJson()) {
             return response()->json([

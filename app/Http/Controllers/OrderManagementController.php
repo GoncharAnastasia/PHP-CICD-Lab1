@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Order\StoreOrderRequest;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
+use App\Services\OrderService;
 
 class OrderManagementController extends Controller
 {
+    public function __construct(private OrderService $service) {}
+
     public function create()
     {
         $users = User::orderBy('name')->get();
@@ -25,79 +26,13 @@ class OrderManagementController extends Controller
         return view('orders.create', compact('users', 'products'));
     }
 
-    public function store(Request $request)
+    public function store(StoreOrderRequest $request)
     {
-        $validator = Validator::make($request->all(), [
-            'user_id' => ['required', 'exists:users,id'],
-            'contact_phone' => ['required', 'string', 'max:30'],
-            'selected_products' => ['required', 'array', 'min:1'],
-            'selected_products.*' => ['required', 'integer', 'distinct', 'exists:products,id'],
-            'quantities' => ['required', 'array'],
-        ], [
-            'user_id.required' => 'Оберіть покупця.',
-            'user_id.exists' => 'Покупця не знайдено.',
-            'contact_phone.required' => 'Введіть контактний телефон.',
-            'selected_products.required' => 'Оберіть хоча б один товар.',
-            'selected_products.min' => 'Оберіть хоча б один товар.',
-        ]);
+        $data = $request->validated();
 
-        if ($validator->fails()) {
-            return redirect()->route('orders.create')
-                ->withErrors($validator)
-                ->withInput();
-        }
+        [$items, $total] = $this->service->prepareItems($data);
 
-        $data = $validator->validated();
-
-        $items = [];
-        $total = 0;
-
-        foreach ($data['selected_products'] as $id) {
-            $product = Product::where('is_active', true)
-                ->findOrFail($id);
-
-            $quantity = filter_var(
-                $data['quantities'][$id] ?? null,
-                FILTER_VALIDATE_INT
-            );
-
-            if ($quantity === false || $quantity < 1 ||
-                $quantity > $product->stock) {
-                return redirect()->route('orders.create')
-                    ->withErrors([
-                        'products' => 'Некоректна кількість товару: '.$product->name,
-                    ])
-                    ->withInput();
-            }
-
-            $items[$id] = [
-                'quantity' => $quantity,
-                'unit_price' => $product->price,
-            ];
-
-            $total += $product->price * $quantity;
-        }
-
-        if ($total > 9999999999.99) {
-            return redirect()->route('orders.create')
-                ->withErrors([
-                    'products' => 'Перевищено допустиму суму замовлення.',
-                ])
-                ->withInput();
-        }
-
-        $order = DB::transaction(function () use ($data, $items, $total) {
-            $order = Order::create([
-                'user_id' => $data['user_id'],
-                'contact_phone' => $data['contact_phone'],
-                'status' => 'pending',
-                'total_amount' => $total,
-            ]);
-
-            $order->products()->sync($items);
-
-            return $order;
-        });
+        $order = $this->service->create($data, $items, $total);
 
         return redirect()->route('orders.show', $order->id)
             ->with('success', 'Замовлення успішно створено!');
@@ -107,13 +42,10 @@ class OrderManagementController extends Controller
     {
         $order = Order::with('payment')->findOrFail($id);
 
-        if ($order->status !== 'pending' ||
-            ($order->payment && $order->payment->status !== 'pending')) {
+        if (! $this->service->delete($order)) {
             return redirect()->route('orders.index')
                 ->with('error', 'Це замовлення не можна видалити.');
         }
-
-        $order->delete();
 
         return redirect()->route('orders.index')
             ->with('success', 'Замовлення успішно видалено!');
