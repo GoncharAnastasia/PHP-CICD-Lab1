@@ -5,38 +5,29 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\EntityManagementController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderManagementController;
-use App\Http\Controllers\ProductController;
+use App\Http\Controllers\Web\HealthController;
+use App\Http\Controllers\Web\HomeController;
+use App\Http\Controllers\Web\ProductController;
+use App\Http\Controllers\Web\SentryTestController;
 use App\Http\Middleware\AdminAccess;
-use App\Models\Category;
-use App\Models\Order;
-use App\Models\Product;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('home', [
-        'productsCount' => Product::count(),
-        'categoriesCount' => Category::count(),
-        'ordersCount' => Order::count(),
-    ]);
-})->name('home');
+Route::get('/', HomeController::class)->name('home');
 
-Route::get('/health', function () {
-    return response()->json(['status' => 'ok']);
-})->name('health');
+Route::get('/health', HealthController::class)->name('health');
 
 Route::get('/categories', [CatalogController::class, 'categories'])
     ->name('categories.index');
 
-Route::get('/categories/{id}', [CatalogController::class, 'show'])
-    ->whereNumber('id')
+Route::get('/categories/{category}', [CatalogController::class, 'show'])
+    ->whereNumber('category')
     ->name('categories.show');
 
-Route::get('/products', [ProductController::class, 'index'])
-    ->name('products.index');
+Route::pattern('category', '[0-9]+');
+Route::pattern('product', '[0-9]+');
 
-Route::get('/products/{id}', [ProductController::class, 'show'])
-    ->whereNumber('id')
-    ->name('products.show');
+Route::resource('products', ProductController::class)
+    ->only(['index', 'show']);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])
@@ -58,26 +49,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 
-    Route::get('/products/create', [ProductController::class, 'create'])
-        ->name('products.create');
-
-    Route::post('/products', [ProductController::class, 'store'])
-        ->name('products.store');
+    Route::resource('products', ProductController::class)
+        ->except(['index', 'show']);
 
     Route::post('/catalog/products', [ProductController::class, 'store'])
         ->name('products.form.store');
 
-    Route::get('/products/{id}/edit', [ProductController::class, 'edit'])
-        ->whereNumber('id')
-        ->name('products.edit');
-
-    Route::put('/products/{id}', [ProductController::class, 'update'])
-        ->whereNumber('id')
-        ->name('products.update');
-
-    Route::delete('/products/{id}', [ProductController::class, 'destroy'])
-        ->whereNumber('id')
-        ->name('products.destroy');
 });
 
 Route::prefix('orders')
@@ -103,16 +80,16 @@ Route::middleware(['auth', AdminAccess::class])->group(function () {
     Route::post('/categories', [CatalogController::class, 'store'])
         ->name('categories.store');
 
-    Route::get('/categories/{id}/edit', [CatalogController::class, 'edit'])
-        ->whereNumber('id')
+    Route::get('/categories/{category}/edit', [CatalogController::class, 'edit'])
+        ->whereNumber('category')
         ->name('categories.edit');
 
-    Route::put('/categories/{id}', [CatalogController::class, 'update'])
-        ->whereNumber('id')
+    Route::put('/categories/{category}', [CatalogController::class, 'update'])
+        ->whereNumber('category')
         ->name('categories.update');
 
-    Route::delete('/categories/{id}', [CatalogController::class, 'destroy'])
-        ->whereNumber('id')
+    Route::delete('/categories/{category}', [CatalogController::class, 'destroy'])
+        ->whereNumber('category')
         ->name('categories.destroy');
 
     Route::get('/orders/create', [OrderManagementController::class, 'create'])
@@ -160,3 +137,7 @@ Route::middleware(['auth', AdminAccess::class])
             ->whereNumber('id')
             ->name('entities.destroy');
     });
+
+Route::get('/sentry-test', SentryTestController::class)
+    ->middleware('auth')
+    ->name('sentry.test');

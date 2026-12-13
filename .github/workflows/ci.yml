@@ -2,7 +2,7 @@ name: PHP CI
 
 on:
   push:
-    branches: [main, feature-cicd-pipeline, feature/laravel-routing-controllers, feature/eloquent-migrations-relations]
+    branches: [main, feature-cicd-pipeline, feature/laravel-routing-controllers, feature/eloquent-migrations-relations, feature/clean-architecture-sentry]
   pull_request:
     branches: [main]
 
@@ -13,6 +13,9 @@ jobs:
   php-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      SENTRY_LARAVEL_DSN: ""
+      SENTRY_SEND_DEFAULT_PII: "false"
 
     steps:
       - name: Checkout repository
