@@ -14,6 +14,8 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Product::class);
+
         if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
@@ -21,7 +23,7 @@ class ProductController extends Controller
             ]);
         }
 
-        $items = Product::with('category')
+        $items = Product::with(['category', 'user'])
             ->latest('id')
             ->paginate(10);
 
@@ -30,7 +32,7 @@ class ProductController extends Controller
 
     public function show(Request $request, string $id)
     {
-        $product = Product::with(['category', 'orders', 'carts'])->find($id);
+        $product = Product::with(['category', 'user'])->find($id);
 
         if (! $product) {
             if ($request->expectsJson()) {
@@ -43,10 +45,12 @@ class ProductController extends Controller
             abort(404);
         }
 
+        $this->authorize('view', $product);
+
         if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
-                'data' => $product,
+                'data' => $product->makeHidden('user'),
             ]);
         }
 
@@ -55,6 +59,8 @@ class ProductController extends Controller
 
     public function create()
     {
+        $this->authorize('create', Product::class);
+
         $categories = Category::orderBy('name')->get();
 
         return view('products.create', compact('categories'));
@@ -62,6 +68,8 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
+        $this->authorize('create', Product::class);
+
         $validator = Validator::make(
             $request->all(),
             $this->rules(),
@@ -81,7 +89,10 @@ class ProductController extends Controller
                 ->withInput();
         }
 
-        $product = Product::create($validator->validated());
+        $data = $validator->validated();
+        $data['user_id'] = $request->user()->id;
+
+        $product = Product::create($data);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -97,6 +108,9 @@ class ProductController extends Controller
     public function edit(string $id)
     {
         $product = Product::findOrFail($id);
+
+        $this->authorize('update', $product);
+
         $categories = Category::orderBy('name')->get();
 
         return view('products.edit', compact('product', 'categories'));
@@ -106,6 +120,8 @@ class ProductController extends Controller
     {
         $product = Product::findOrFail($id);
 
+        $this->authorize('update', $product);
+
         $validator = Validator::make(
             $request->all(),
             $this->rules($product),
@@ -113,12 +129,26 @@ class ProductController extends Controller
         );
 
         if ($validator->fails()) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors(),
+                ], 422);
+            }
+
             return redirect()->route('products.edit', $product->id)
                 ->withErrors($validator)
                 ->withInput();
         }
 
         $product->update($validator->validated());
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'data' => $product->load('category'),
+            ]);
+        }
 
         return redirect()->route('products.index')
             ->with('success', 'Товар успішно оновлено!');
@@ -128,12 +158,24 @@ class ProductController extends Controller
     {
         $product = Product::findOrFail($id);
 
+        $this->authorize('delete', $product);
+
         if ($product->orders()->exists() || $product->carts()->exists()) {
+            if (request()->expectsJson()) {
+                return response()->json([
+                    'message' => 'Неможливо видалити товар, який використовується у замовленнях або кошиках.',
+                ], 409);
+            }
+
             return redirect()->route('products.index')
                 ->with('error', 'Неможливо видалити товар, який використовується у замовленнях або кошиках.');
         }
 
         $product->delete();
+
+        if (request()->expectsJson()) {
+            return response()->noContent();
+        }
 
         return redirect()->route('products.index')
             ->with('success', 'Товар успішно видалено!');

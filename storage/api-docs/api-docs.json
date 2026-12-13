@@ -1,0 +1,392 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "NovaShop REST API",
+        "description": "Документація REST API системи NovaShop. Лабораторна робота №8. Автентифікація Laravel Sanctum та авторизація ProductPolicy.",
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "http://127.0.0.1:8000",
+            "description": "Локальний сервер NovaShop"
+        }
+    ],
+    "paths": {
+        "/api/v1/register": {
+            "post": {
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Реєстрація нового користувача",
+                "operationId": "2c25bbee9dc94b02543680d5a2eb3fdf",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "API User"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "example": "api@example.com"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "example": "NovaShop2026!"
+                                    },
+                                    "password_confirmation": {
+                                        "type": "string",
+                                        "example": "NovaShop2026!"
+                                    }
+                                },
+                                "required": [
+                                    "name",
+                                    "email",
+                                    "password",
+                                    "password_confirmation"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Користувача створено, токен отримано"
+                    },
+                    "422": {
+                        "description": "Помилка валідації"
+                    },
+                    "429": {
+                        "description": "Забагато запитів"
+                    }
+                }
+            }
+        },
+        "/api/v1/login": {
+            "post": {
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Вхід та отримання токена Sanctum",
+                "operationId": "56f5b831e42a661e0b5b4bd73b4a1f31",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "example": "owner@example.com"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "example": "NovaShop2026!"
+                                    }
+                                },
+                                "required": [
+                                    "email",
+                                    "password"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Успішний вхід та отримання токена"
+                    },
+                    "422": {
+                        "description": "Некоректні облікові дані"
+                    },
+                    "429": {
+                        "description": "Забагато запитів"
+                    }
+                }
+            }
+        },
+        "/api/v1/logout": {
+            "post": {
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Вихід та відкликання токена",
+                "operationId": "245c817c20a709481dd9723d76bfe96d",
+                "responses": {
+                    "200": {
+                        "description": "Успішний вихід"
+                    },
+                    "401": {
+                        "description": "Неавтентифікований користувач"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/user": {
+            "get": {
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Інформація про поточного користувача",
+                "operationId": "9d100a6ff73ef1b1059aa8985eb171f2",
+                "responses": {
+                    "200": {
+                        "description": "Дані користувача"
+                    },
+                    "401": {
+                        "description": "Неавтентифікований користувач"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/products": {
+            "get": {
+                "tags": [
+                    "Products"
+                ],
+                "summary": "Отримання списку товарів",
+                "operationId": "a197879e16f708f29175da9fed6cf4df",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Список товарів із пагінацією"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Products"
+                ],
+                "summary": "Створення нового товару",
+                "operationId": "f3bbe165815ea66dbc6e95cc9da26c7d",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProductInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Товар успішно створено"
+                    },
+                    "401": {
+                        "description": "Неавтентифікований користувач"
+                    },
+                    "422": {
+                        "description": "Помилка валідації"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/products/{product}": {
+            "get": {
+                "tags": [
+                    "Products"
+                ],
+                "summary": "Перегляд окремого товару",
+                "operationId": "16e3600a651443b0ed58bd7026ac422d",
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Інформація про товар"
+                    },
+                    "404": {
+                        "description": "Товар не знайдено"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Products"
+                ],
+                "summary": "Оновлення власного товару",
+                "operationId": "61571948f5c835a516b4fb810e64669a",
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProductInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Товар успішно оновлено"
+                    },
+                    "401": {
+                        "description": "Неавтентифікований користувач"
+                    },
+                    "403": {
+                        "description": "Користувач не є власником товару"
+                    },
+                    "404": {
+                        "description": "Товар не знайдено"
+                    },
+                    "422": {
+                        "description": "Помилка валідації"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Products"
+                ],
+                "summary": "Видалення власного товару",
+                "operationId": "a2db52f6db36c3e4e74e8215a7385b69",
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Товар успішно видалено"
+                    },
+                    "401": {
+                        "description": "Неавтентифікований користувач"
+                    },
+                    "403": {
+                        "description": "Користувач не є власником товару"
+                    },
+                    "404": {
+                        "description": "Товар не знайдено"
+                    },
+                    "409": {
+                        "description": "Товар пов’язаний із замовленнями або кошиками"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ProductInput": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "example": "Swagger Laptop"
+                    },
+                    "category_id": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "sku": {
+                        "type": "string",
+                        "example": "API-LAB8-001"
+                    },
+                    "description": {
+                        "type": "string",
+                        "example": "Тестовий товар REST API"
+                    },
+                    "price": {
+                        "type": "number",
+                        "example": 25000
+                    },
+                    "stock": {
+                        "type": "integer",
+                        "example": 5
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "required": [
+                    "name",
+                    "category_id",
+                    "sku",
+                    "price",
+                    "stock"
+                ]
+            }
+        },
+        "securitySchemes": {
+            "bearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "Sanctum Token"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Authentication",
+            "description": "Реєстрація, вхід та вихід користувачів"
+        },
+        {
+            "name": "Products",
+            "description": "Управління товарами NovaShop"
+        }
+    ]
+}
